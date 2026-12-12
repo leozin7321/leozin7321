@@ -1,0 +1,51 @@
+name: Atualizar perfil
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-perfil
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install fonttools brotli
+
+      - name: Gerar estatísticas
+        env:
+          GH_TOKEN: ${{ secrets.STATS_TOKEN || github.token }}
+        run: python scripts/build_stats.py --user "${{ github.repository_owner }}" --out dist/stats.svg
+
+      - name: Gerar a cobrinha
+        uses: Platane/snk@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/snake-dark.svg?palette=github-dark&color_snake=#7FA2FF&color_dots=#10131A,#16244A,#213C85,#3561D6,#4C7DFF
+            dist/snake-light.svg?color_snake=#4C7DFF&color_dots=#ebedf0,#c9d6ff,#a3b9ff,#7FA2FF,#4C7DFF
+
+      - name: Publicar na branch output
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+          keep_history: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
